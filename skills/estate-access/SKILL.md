@@ -17,13 +17,17 @@ Use the SSH aliases in `~/.ssh/config`. Reach `web` and `mail` only through the
 configured control-plane jump host, never directly by private address. Do not
 probe key acceptance through attempted logins.
 
-Confirm Mark is at the desk before any command that can prompt on his desktop:
-Bitwarden's SSH agent approving the key, a Tailscale check-mode link, any hop
-through the jump host, and a session's first SSH to `hub`, `vaultserv`,
-`control` or `engineserv`. Name what will prompt and roughly when, ask him, and
-run the command only after he answers that he is there. An unanswered prompt
-times out the connection, and the failure looks like an outage.
-Then, for a Tailscale SSH command sequence, first run a visible
-`ssh keepbreath0@<host> true` so he can approve any check link. If a connection stalls, stop and ask which Tailscale or
+Confirm Mark is at the desk before any command that will prompt on his desktop.
+Bitwarden's SSH agent asks him to approve each use of the key, so every hop
+through the jump host needs that confirmation first. Tailscale SSH to `hub`,
+`vaultserv`, `control` or `engineserv` uses no key, and a check-mode approval
+lasts its check period, 12 hours by Tailscale's default, which the tailnet
+policy keeps. Before a Tailscale SSH command, run a visible
+`timeout 20 ssh keepbreath0@<host> true` without `BatchMode`: if it returns,
+the approval is current and no confirmation is needed; if it prints a check
+link, confirm first. To confirm, name what will prompt and roughly when, ask
+him, and run the command only after he answers that he is there. An unanswered
+prompt times out the connection, and the failure looks like an outage.
+If a connection stalls, stop and ask which Tailscale or
 Bitwarden prompt is showing; do not retry or infer a ban or outage. Read facts
 with a command scoped to the authorized host and question, without a password.
