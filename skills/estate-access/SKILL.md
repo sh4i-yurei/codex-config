@@ -1,6 +1,6 @@
 ---
 name: estate-access
-description: Access Mark's servers or Vaultwarden-backed credentials through the established dev container, shared session, Git helper and SSH jump host. Use for authorized estate work or fact checks; stop on approval or signing prompts.
+description: Access Mark's servers or Vaultwarden-backed credentials through the established dev container, shared session, Git helper and SSH jump host. Use for authorized estate work or fact checks; confirm Mark is at the desk before a command that prompts, and stop on an unexpected approval or signing prompt.
 ---
 
 # Estate access
@@ -15,8 +15,15 @@ appropriate to the authorized operation.
 
 Use the SSH aliases in `~/.ssh/config`. Reach `web` and `mail` only through the
 configured control-plane jump host, never directly by private address. Do not
-probe key acceptance through attempted logins. For a Tailscale SSH command
-sequence, first run a visible `ssh keepbreath0@<host> true` so Mark can approve
-any check link. If a connection stalls, stop and ask which Tailscale or
+probe key acceptance through attempted logins.
+
+Confirm Mark is at the desk before any command that can prompt on his desktop:
+Bitwarden's SSH agent approving the key, a Tailscale check-mode link, any hop
+through the jump host, and a session's first SSH to `hub`, `vaultserv`,
+`control` or `engineserv`. Name what will prompt and roughly when, ask him, and
+run the command only after he answers that he is there. An unanswered prompt
+times out the connection, and the failure looks like an outage.
+Then, for a Tailscale SSH command sequence, first run a visible
+`ssh keepbreath0@<host> true` so he can approve any check link. If a connection stalls, stop and ask which Tailscale or
 Bitwarden prompt is showing; do not retry or infer a ban or outage. Read facts
 with a command scoped to the authorized host and question, without a password.
