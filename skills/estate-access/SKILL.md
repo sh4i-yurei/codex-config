@@ -22,7 +22,7 @@ Bitwarden's SSH agent approving the key, a Tailscale check-mode link, any hop
 through the jump host, and a session's first SSH to `hub`, `vaultserv`,
 `control` or `engineserv`. Name what will prompt and roughly when, ask him, and
 run the command only after he answers that he is there. An unanswered prompt
-times out the connection and counts toward the jump host's fail2ban limit.
+times out the connection, and the failure looks like an outage.
 Then, for a Tailscale SSH command sequence, first run a visible
 `ssh keepbreath0@<host> true` so he can approve any check link. If a connection stalls, stop and ask which Tailscale or
 Bitwarden prompt is showing; do not retry or infer a ban or outage. Read facts
