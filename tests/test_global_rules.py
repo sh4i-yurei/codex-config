@@ -380,12 +380,15 @@ class GlobalRulesTests(unittest.TestCase):
             "existing behaviour",
             "killing mutants",
             "decision 11",
-            "Before handing off, run mutation once on the changed code",
+            "only when the change touches Python source and the repository's CI doesn't mutate",
+            "Workflow upkeep decision 105",
             "Workflow engine decision 53",
+            "the slice's spec says which case applies",
+            "Where CI doesn't mutate, run it once on the changed code",
             "pgrep -af 'mutmut run'",
             "--max-children 6",
             "fresh clone of the commit",
-            "CI's mutation run after the push gates the merge",
+            "Where CI mutates, CI's mutation run after the push is the only one and gates the merge",
             "review note lists surviving mutants",
             "Never weaken a test",
             "behaviour, not implementation",
@@ -401,6 +404,7 @@ class GlobalRulesTests(unittest.TestCase):
             "never timestamps",
             "never run mutation yourself",
             "Claude's mutation run",
+            "Before handing off, run mutation once on the changed code",
         ):
             with self.subTest(absent=absent):
                 self.assertNotIn(absent, body)
