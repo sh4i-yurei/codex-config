@@ -65,7 +65,11 @@ The home directory is shared. Distrobox is not Toolbx.
 
 When you know what code does but not what it is called, run
 `XDG_DATA_HOME=~/.cache lumen search --summary -n 5 "<question>"` from the repository root. It
-lists likely places. For an exact name, use grep. Don't run it in `~/Documents/Second_Brain`.
+lists likely places. For an exact name, use grep.
+
+In `~/Documents/Second_Brain` it finds notes by meaning. It leaves out `05_Agents` and
+`workflow-engine-backend-log.md`, so use grep for those. If it stops with an error, use grep and tell
+`code-and-vault-lookup-tools-owner@workflow-engine`.
 
 ## 4. Secrets
 
