@@ -63,6 +63,10 @@ From the host, enter it with `distrobox enter dev`. From inside it, host service
 `tailscale` and `systemctl` are reached with `flatpak-spawn --host`.
 The home directory is shared. Distrobox is not Toolbx.
 
+When you know what code does but not what it is called, run
+`XDG_DATA_HOME=~/.cache lumen search --summary -n 5 "<question>"` from the repository root. It
+lists likely places. For an exact name, use grep. Don't run it in `~/Documents/Second_Brain`.
+
 ## 4. Secrets
 
 Secrets live in Vaultwarden. `~/Documents/lockbox` is only a staging place for entering a
