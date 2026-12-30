@@ -1,8 +1,10 @@
 """Exercise the installer against disposable home directories."""
 
+import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -13,6 +15,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import tomllib
+from stand_in_codex import snake, trust
 
 from scripts import merge_config
 
@@ -40,6 +43,24 @@ def ok_line(config):
 
 def setup_env(home):
     return {"HOME": str(home), "PATH": os.environ["PATH"]}
+
+
+def trusted_hooks(home):
+    """Install the repository's hooks in a home, trusted, with a stand-in codex to say so."""
+    installed = home / ".codex/hooks.json"
+    installed.write_text((ROOT / "hooks.json").read_text())
+    program = home / "bin/codex"
+    program.parent.mkdir()
+    stand_in = (ROOT / "tests/stand_in_codex.py").read_text().split("\n", 1)[1]
+    program.write_text(f"#!{sys.executable}\n{stand_in}")
+    program.chmod(0o755)
+    return "".join(
+        f"\n[hooks.state.{json.dumps(f'{installed.resolve()}:{snake(event)}:{g}:{h}')}]\n"
+        f"trusted_hash = {json.dumps(trust(event, group.get('matcher'), hook))}\n"
+        for event, groups in json.loads(installed.read_text())["hooks"].items()
+        for g, group in enumerate(groups)
+        for h, hook in enumerate(group["hooks"])
+    )
 
 
 def profile_memories_in(parsed):
@@ -241,16 +262,18 @@ class SetupTests(unittest.TestCase):
             config.parent.mkdir()
             original = (
                 'model = "gpt-6-sol"\n[tui]\nscreen_reader_detection_done = true\n'
-            )
+            ) + trusted_hooks(home)
             config.write_text(original)
 
             command = [str(ROOT / "setup.sh"), "--home", str(home)]
+            env = setup_env(home)
+            env["PATH"] = f"{home / 'bin'}:{env['PATH']}"
             first = subprocess.run(
-                command, text=True, capture_output=True, check=True, env=setup_env(home)
+                command, text=True, capture_output=True, check=True, env=env
             )
             after_first = config.read_text()
             second = subprocess.run(
-                command, text=True, capture_output=True, check=True, env=setup_env(home)
+                command, text=True, capture_output=True, check=True, env=env
             )
 
             self.assertIn("Configured:", first.stdout)
@@ -268,8 +291,10 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(parsed["default_permissions"], "mark")
             self.assertEqual(parsed["permissions"]["mark"], PROFILE_MARK)
             self.assertEqual(parsed["memories"], PROFILE_MEMORIES)
-            for name in ("AGENTS.md", "hooks.json", "hooks", "mark.config.toml"):
+            for name in ("AGENTS.md", "hooks", "mark.config.toml"):
                 self.assertTrue((home / ".codex" / name).is_symlink())
+            self.assertFalse((home / ".codex/hooks.json").is_symlink())
+            self.assertTrue((home / ".codex/hooks.json").is_file())
             self.assertEqual(
                 (home / ".codex/AGENTS.md").resolve(), ROOT / "global-rules.md"
             )
