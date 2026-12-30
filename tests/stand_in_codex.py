@@ -2,7 +2,8 @@
 """A stand-in for `codex app-server` that answers hooks/list the way codex-cli 0.178.0 does.
 
 FAKE_CODEX picks a fault: error, silent, exit, fewer, warning, errors, linger (answers, then doesn't exit)
-or orphan (answers and exits, leaving a child). Unset, it answers properly.
+or orphan (answers and exits, leaving a child), deaf (stops reading after initialize) or foreign (also lists
+a hook from another file). Unset, it answers properly.
 FAKE_CODEX_APPEND, a JSON pair of a file and a text, adds the text to the file while it answers.
 FAKE_CODEX_LOG names a file that gets one line per start. Beside it, `.asked` gets the folders of each
 hooks/list, and `.child` the process id of the child that a silent run starts, as real Codex starts git.
@@ -103,11 +104,15 @@ def serve():
         if message.get("method") == "initialize":
             if fault == "exit":
                 sys.exit(3)
+            if fault == "deaf":
+                os.close(0)
             print(json.dumps({"id": message["id"], "result": {}}), flush=True)
             print(
                 json.dumps({"method": "remoteControl/status/changed", "params": {}}),
                 flush=True,
             )
+            if fault == "deaf":
+                time.sleep(600)
         if message.get("method") == "hooks/list":
             note(
                 ".asked",
@@ -133,6 +138,8 @@ def serve():
             ]:  # nothing more is sent, so readable means closed
                 sys.exit(0)
             hooks, warnings = listing(home)
+            if fault == "foreign":
+                hooks.append({"key": "plugin:stop:0:0", "sourcePath": "plugin"})
             if fault == "fewer":
                 hooks = hooks[1:]
             if fault == "warning":

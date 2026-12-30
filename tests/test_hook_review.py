@@ -133,7 +133,9 @@ class Box(unittest.TestCase):
             if path.is_symlink() or path.is_file()
         }
 
-    def review(self, answer=None, fault="", during=None, path=None, append=None):
+    def review(
+        self, answer=None, fault="", during=None, path=None, append=None, run=None
+    ):
         """Run the review; a None answer means stdin isn't a terminal."""
         environment = {
             "PATH": str(self.bin) + ":/usr/bin:/bin" if path is None else path,
@@ -165,7 +167,10 @@ class Box(unittest.TestCase):
                 patch.object(builtins, "input", asked),
                 redirect_stdout(output),
             ):
-                hook_review.install_hooks(self.home, self.source)
+                if run:
+                    run()
+                else:
+                    hook_review.install_hooks(self.home, self.source)
         except SystemExit as stopped:
             self.refusal = stopped.code
         finally:
@@ -335,6 +340,38 @@ class InstallTests(Box):
         self.assertEqual(self.hooks.stat().st_mtime_ns, stamp)
         self.assertEqual(self.backups(), [])
         self.assertIn(f"Installed: {self.hooks} from {self.source}\n", output)
+
+
+class SetupOrderTests(Box):
+    def setup_main(self, answer=None):
+        arguments = ["setup.py", "--home", str(self.home)]
+        with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
+            from scripts import setup
+
+            with patch.object(sys, "argv", arguments):
+                return self.review(answer, run=setup.main)
+
+    def test_a_refusal_comes_before_any_link(self):
+        before = self.files()
+        self.setup_main()
+        self.assertRefused(NEEDS_TERMINAL, before)
+        self.assertFalse((self.home / ".agents").exists())
+
+    def test_after_a_yes_the_other_pieces_are_linked(self):
+        rules = self.hooks.parent / "AGENTS.md"
+        rules.write_text("mine")
+        output = self.setup_main(b"yes\n")
+        self.assertIsNone(self.refusal)
+        # A new home has no OpenRig groups to keep, so the repository's aren't installed.
+        repository = json.loads((ROOT / "hooks.json").read_text())
+        self.assertEqual(
+            self.installed(), hook_review.installable(repository, {"hooks": {}})
+        )
+        self.assertNotIn("activity-relay", self.hooks.read_text())
+        self.assertEqual(rules.resolve(), ROOT / "global-rules.md")
+        [saved] = self.backups("AGENTS.md")
+        self.assertEqual(saved.read_text(), "mine")
+        self.assertIn(f"Backup: {saved}\n", output)
 
 
 class OpenRigTests(Box):
@@ -542,6 +579,19 @@ class CodexTests(Box):
                 if fault == "silent":
                     self.assertNoChildren()
 
+    def test_a_codex_that_stops_reading_has_exited_early(self):
+        self.prepare(repo=changed(BASE))
+        before = self.files()
+        self.review(b"yes\n", "deaf")
+        self.assertRefused(NOT_CHECKED + "codex app-server exited early", before)
+
+    def test_hooks_from_other_files_are_not_counted_or_asked_about(self):
+        self.prepare()
+        output = self.review(fault="foreign")
+        self.assertIsNone(self.refusal)
+        self.assertNotIn(QUESTION, output)
+        self.assertNotIn(": new", output)
+
     def test_no_codex_on_path(self):
         self.prepare(repo=changed(BASE))
         before = self.files()
@@ -567,6 +617,25 @@ class CodexTests(Box):
 
 
 class FileTests(Box):
+    def test_a_hooks_path_that_cannot_be_read_is_named(self):
+        self.prepare(installed=None)
+        self.hooks.mkdir()
+        self.review(b"yes\n")
+        self.assertTrue(
+            self.refusal.startswith(f"Nothing was changed: can't read {self.hooks}: "),
+            self.refusal,
+        )
+
+    def test_an_edit_that_would_touch_a_text_value_changes_nothing(self):
+        self.prepare(repo=changed(BASE))
+        table = f"[hooks.state.{json.dumps(f'{self.hooks}:pre_tool_use:1:0')}]"
+        self.config.write_text(f'note = """\n{table}\ntrusted_hash = "x"\n"""\n')
+        before = self.files()
+        self.review(b"yes\n")
+        self.assertRefused(
+            f"Nothing was changed: can't record the approval in {self.config}", before
+        )
+
     def test_a_file_that_does_not_parse_is_named(self):
         for path, text in (
             (self.hooks, "{not json"),
@@ -606,13 +675,13 @@ class FileTests(Box):
         self.prepare(repo=changed(BASE))
         key = f"{self.hooks}:pre_tool_use:1:0"
         text = (
-            "# mine\nmodel = 'x'  # keep\n\n[hooks.state.\"/other:stop:0:0\"]\n"
+            "# mine\nmodel = 'x'  # keep\nlist = [\n  [1],\n]\n\n[hooks.state.\"/other:stop:0:0\"]\n"
             'trusted_hash = "sha256:other"\n'
             + entries(keys(BASE, self.hooks)).replace(
                 f"[hooks.state.{json.dumps(key)}]\n",
                 f"[hooks.state.{json.dumps(key)}]\nenabled = true\n",
             )
-            + "\n[tui]\nlist = [\n  [1],\n]\n"
+            + "\n[tui]\nwide = true\n"
         )
         self.config.write_text(text)
         self.review(b"yes\n")
