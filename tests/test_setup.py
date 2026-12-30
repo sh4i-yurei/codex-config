@@ -749,6 +749,13 @@ class SetupTests(unittest.TestCase):
                 "/home": "deny",
                 "/run/host": "deny",
                 "/run/user/1000": "deny",
+                "~/.ssh": "deny",
+                "~/.gnupg": "deny",
+                "~/.pki": "deny",
+                "~/.local/share/kwalletd": "deny",
+                "~/.kimi-code": "deny",
+                "~/.claude.json": "deny",
+                "/tmp/tmux-1000": "deny",
                 ":workspace_roots": {".": "write", ".git": "write"},
             },
         )
