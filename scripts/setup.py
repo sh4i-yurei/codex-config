@@ -1,29 +1,23 @@
 """Link the available configuration pieces without discarding existing files."""
 
 import argparse
-from datetime import datetime, timezone
 from pathlib import Path
 
+from hook_review import backup, install_hooks
 from merge_config import install_profile_config
 
 ROOT = Path(__file__).resolve().parents[1]
 LINKS = {
     "global-rules.md": ".codex/AGENTS.md",
-    "hooks.json": ".codex/hooks.json",
     "hooks": ".codex/hooks",
     "mark.config.toml": ".codex/mark.config.toml",
     "skills": ".agents/skills",
 }
 
 
-def backup(path):
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f")
-    target = path.with_name(f"{path.name}.bak-{stamp}")
-    path.rename(target)
-    print(f"Backup: {target}")
-
-
 def install(home):
+    # First, so that a refusal leaves the home folder as it was.
+    install_hooks(home, ROOT / "hooks.json")
     for source_name, destination_name in LINKS.items():
         source = ROOT / source_name
         destination = home / destination_name
