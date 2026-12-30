@@ -373,6 +373,19 @@ class SetupOrderTests(Box):
         self.assertEqual(saved.read_text(), "mine")
         self.assertIn(f"Backup: {saved}\n", output)
 
+    def test_new_home_gets_the_profile_and_trusted_hooks(self):
+        shutil.rmtree(self.hooks.parent)
+        self.assertFalse(self.hooks.parent.exists())
+
+        self.setup_main(b"yes\n")
+
+        self.assertIsNone(self.refusal)
+        self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(
+            tomllib.loads(self.config.read_text())["default_permissions"], "mark"
+        )
+        self.assertTrusted()
+
 
 class OpenRigTests(Box):
     def with_openrig(self, where):
