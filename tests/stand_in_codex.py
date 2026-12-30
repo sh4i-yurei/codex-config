@@ -2,8 +2,8 @@
 """A stand-in for `codex app-server` that answers hooks/list the way codex-cli 0.178.0 does.
 
 FAKE_CODEX picks a fault: error, silent, exit, fewer, warning, errors, linger (answers, then doesn't exit)
-or orphan (answers and exits, leaving a child), deaf (stops reading after initialize) or foreign (also lists
-a hook from another file). Unset, it answers properly.
+or orphan (answers and exits, leaving a child), no-lists (leaves out warnings and errors), deaf (stops reading
+after initialize) or foreign (also lists a hook from another file). Unset, it answers properly.
 FAKE_CODEX_APPEND, a JSON pair of a file and a text, adds the text to the file while it answers.
 FAKE_CODEX_LOG names a file that gets one line per start. Beside it, `.asked` gets the folders of each
 hooks/list, and `.child` the process id of the child that a silent run starts, as real Codex starts git.
@@ -102,6 +102,20 @@ def serve():
     for line in lines():
         message = json.loads(line)
         if message.get("method") == "initialize":
+            client = message.get("params", {}).get("clientInfo", {})
+            if not isinstance(client, dict) or not all(
+                isinstance(client.get(key), str) for key in ("name", "version")
+            ):
+                print(
+                    json.dumps(
+                        {
+                            "id": message["id"],
+                            "error": {"message": "invalid initialize"},
+                        }
+                    ),
+                    flush=True,
+                )
+                continue
             if fault == "exit":
                 sys.exit(3)
             if fault == "deaf":
@@ -156,6 +170,9 @@ def serve():
                     ]
                 }
             }
+            if fault == "no-lists":
+                del answer["result"]["data"][0]["warnings"]
+                del answer["result"]["data"][0]["errors"]
             if fault == "errors":
                 answer["result"]["data"][0]["errors"] = [
                     {"path": "x", "message": "one hook\nfailed to load"}
@@ -166,6 +183,13 @@ def serve():
                     handle.write(text)
             if fault == "error":
                 answer = {"error": {"code": -32603, "message": "the list failed"}}
+            if fault == "opaque-error":
+                answer = {"error": {"code": -32603}}
+            if fault == "stderr":
+                print("app-server diagnostic", file=sys.stderr, flush=True)
+            if fault == "malformed":
+                print("not JSON", flush=True)
+                continue
             print(json.dumps({"id": message["id"], **answer}), flush=True)
             if fault == "linger":
                 time.sleep(600)

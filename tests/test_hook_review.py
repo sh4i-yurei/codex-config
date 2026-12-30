@@ -210,6 +210,53 @@ class Box(unittest.TestCase):
 
 
 class InstallTests(Box):
+    def test_an_empty_hooks_file_can_replace_existing_hooks(self):
+        self.prepare(repo={})
+        output = self.review()
+        self.assertIsNone(self.refusal)
+        self.assertEqual(self.installed(), {"hooks": {}})
+        self.assertIn("Removed: PreToolUse", output)
+
+    def test_nested_new_home_is_created_after_approval(self):
+        self.home = self.root / "nested/home"
+        self.hooks = self.home / ".codex/hooks.json"
+        self.config = self.home / ".codex/config.toml"
+        self.source.write_text(json.dumps(BASE))
+        self.review(b"yes\n")
+        self.assertIsNone(self.refusal)
+        self.assertEqual(self.installed(), BASE)
+        self.assertTrusted()
+
+    def test_backup_names_are_dated(self):
+        self.prepare(repo=changed(BASE))
+        self.review(b"yes\n")
+        self.assertIsNone(self.refusal)
+        [backup] = self.backups()
+        self.assertRegex(backup.name, r"^hooks\.json\.bak-[0-9]{8}-[0-9]{6}-[0-9]{6}$")
+
+    def test_backup_names_are_dated_in_utc(self):
+        self.prepare(repo=changed(BASE))
+        self.addCleanup(time.tzset)
+        stamp = "%Y%m%d-%H%M%S"
+        with patch.dict(os.environ, {"TZ": "Etc/GMT-14"}):
+            time.tzset()
+            before = time.strftime(stamp, time.gmtime())
+            self.review(b"yes\n")
+            after = time.strftime(stamp, time.gmtime())
+        [saved] = self.backups()
+        self.assertTrue(before <= saved.name.split(".bak-")[1][:15] <= after)
+
+    def test_a_home_on_another_filesystem_than_the_temporary_folder(self):
+        other = Path("/dev/shm")
+        if not other.is_dir() or other.stat().st_dev == self.root.stat().st_dev:
+            self.skipTest("needs /dev/shm on its own filesystem")
+        self.prepare(repo=changed(BASE))
+        with patch.object(tempfile, "tempdir", str(other)):
+            self.review(b"yes\n")
+        self.assertIsNone(self.refusal)
+        self.assertEqual(self.installed(), changed(BASE))
+        self.assertTrusted()
+
     def test_linked_trusted_file_becomes_a_real_file_without_a_question(self):
         self.prepare(link=True)
         output = self.review()
@@ -343,6 +390,57 @@ class InstallTests(Box):
 
 
 class SetupOrderTests(Box):
+    def test_setup_reports_missing_correct_and_replaced_links(self):
+        with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
+            from scripts import setup
+
+        repo = self.root / "repo"
+        (repo / "hooks").mkdir(parents=True)
+        (repo / "skills").mkdir()
+        home = self.root / "new/home"
+        with (
+            patch.object(setup, "ROOT", repo),
+            patch.object(setup, "install_hooks"),
+            patch.object(setup, "install_profile_config"),
+        ):
+            output = StringIO()
+            with redirect_stdout(output):
+                setup.install(home)
+            self.assertIn(
+                "Pending: global-rules.md; no link created\n", output.getvalue()
+            )
+            for name, target in (
+                ("hooks", home / ".codex/hooks"),
+                ("skills", home / ".agents/skills"),
+            ):
+                self.assertTrue(target.is_symlink(), name)
+                self.assertEqual(target.resolve(), repo / name)
+                self.assertIn(f"Linked: {target} -> {repo / name}\n", output.getvalue())
+
+            output = StringIO()
+            with redirect_stdout(output):
+                setup.install(home)
+            self.assertIn(
+                f"OK: {home / '.codex/hooks'} -> {repo / 'hooks'}\n", output.getvalue()
+            )
+            self.assertIn(
+                f"OK: {home / '.agents/skills'} -> {repo / 'skills'}\n",
+                output.getvalue(),
+            )
+
+            other = self.root / "other"
+            other.mkdir()
+            target = home / ".codex/hooks"
+            target.unlink()
+            target.symlink_to(other)
+            output = StringIO()
+            with redirect_stdout(output):
+                setup.install(home)
+            self.assertEqual(target.resolve(), repo / "hooks")
+            [saved] = sorted(target.parent.glob("hooks.bak-*"))
+            self.assertEqual(saved.resolve(), other)
+            self.assertIn(f"Backup: {saved}\n", output.getvalue())
+
     def setup_main(self, answer=None):
         arguments = ["setup.py", "--home", str(self.home)]
         with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
@@ -557,8 +655,43 @@ class ScriptTests(Box):
         self.prepare(repo=new)
         self.assertNotIn("script:", self.review())
 
+    def test_a_script_path_cannot_print_terminal_escape_codes(self):
+        script = self.root / "name\x1b[2J.sh"
+        script.write_text("")
+        self.assertEqual(
+            self.scripts(str(script)), [str(script).replace("\x1b", "\\u001b")]
+        )
+
 
 class CodexTests(Box):
+    def test_a_non_json_codex_line_is_one_refusal(self):
+        self.prepare(repo=changed(BASE))
+        before = self.files()
+        self.review(b"yes\n", "malformed")
+        self.assertRefused(
+            NOT_CHECKED + "invalid response from codex app-server", before
+        )
+
+    def test_codex_stderr_is_not_printed_during_a_successful_review(self):
+        self.prepare()
+        with tempfile.TemporaryFile() as captured:
+            saved = os.dup(2)
+            try:
+                os.dup2(captured.fileno(), 2)
+                self.review(fault="stderr")
+            finally:
+                os.dup2(saved, 2)
+                os.close(saved)
+            captured.seek(0)
+            self.assertEqual(captured.read(), b"")
+        self.assertIsNone(self.refusal)
+
+    def test_an_error_without_a_message_keeps_codex_details(self):
+        self.prepare(repo=changed(BASE))
+        before = self.files()
+        self.review(b"yes\n", "opaque-error")
+        self.assertRefused(NOT_CHECKED + "{'code': -32603}", before)
+
     def test_codex_is_asked_in_a_temporary_home_that_is_removed(self):
         self.prepare(repo=changed(BASE))
         for answer, fault in ((b"no\n", ""), (b"yes\n", "silent"), (b"yes\n", "")):
@@ -605,6 +738,11 @@ class CodexTests(Box):
         self.assertNotIn(QUESTION, output)
         self.assertNotIn(": new", output)
 
+    def test_an_answer_without_warnings_or_errors_is_accepted(self):
+        self.prepare()
+        self.review(fault="no-lists")
+        self.assertIsNone(self.refusal)
+
     def test_no_codex_on_path(self):
         self.prepare(repo=changed(BASE))
         before = self.files()
@@ -617,6 +755,7 @@ class CodexTests(Box):
         before = self.files()
         self.review(b"yes\n", path=str(self.bin))
         self.assertTrue(self.refusal.startswith(NOT_CHECKED), self.refusal)
+        self.assertIn("No such file or directory", self.refusal)
         self.assertEqual(self.files(), before)
 
     def test_nothing_codex_started_is_left_after_an_answer(self):
@@ -630,6 +769,35 @@ class CodexTests(Box):
 
 
 class FileTests(Box):
+    def test_an_existing_hash_and_its_comment_are_left_alone(self):
+        self.prepare()
+        original = self.config.read_text()
+        key = f"{self.hooks}:pre_tool_use:0:0"
+        digest = keys(BASE, self.hooks)[key]
+        original = original.replace(
+            f'trusted_hash = "{digest}"', f'trusted_hash = "{digest}" # approved', 1
+        )
+        self.config.write_text(original)
+        self.review()
+        self.assertIsNone(self.refusal)
+        self.assertEqual(self.config.read_text(), original)
+        self.assertEqual(self.backups("config.toml"), [])
+
+    def test_new_hash_goes_in_its_empty_table_with_indented_header(self):
+        self.prepare(trusted=None)
+        key = f"{self.hooks}:pre_tool_use:0:0"
+        self.config.write_text(
+            'trusted_hash = "other"\n'
+            f"  [hooks.state.{json.dumps(key)}]\n"
+            "[tui]\nwide = true\n"
+        )
+        self.review(b"yes\n")
+        self.assertIsNone(self.refusal)
+        parsed = tomllib.loads(self.config.read_text())
+        self.assertEqual(parsed["trusted_hash"], "other")
+        self.assertEqual(parsed["tui"], {"wide": True})
+        self.assertTrusted()
+
     def test_a_hooks_path_that_cannot_be_read_is_named(self):
         self.prepare(installed=None)
         self.hooks.mkdir()
@@ -638,6 +806,7 @@ class FileTests(Box):
             self.refusal.startswith(f"Nothing was changed: can't read {self.hooks}: "),
             self.refusal,
         )
+        self.assertIn("Is a directory", self.refusal)
 
     def test_an_edit_that_would_touch_a_text_value_changes_nothing(self):
         self.prepare(repo=changed(BASE))
@@ -671,7 +840,44 @@ class FileTests(Box):
                     self.refusal,
                 )
                 self.assertNotIn("\n", self.refusal)
+                self.assertNotIn(": None", self.refusal)
                 self.assertEqual(self.files(), before)
+
+    def test_json_that_is_not_a_hooks_file_is_named_as_such(self):
+        self.prepare()
+        self.hooks.write_text("[]")
+        before = self.files()
+        self.review(b"yes\n")
+        self.assertRefused(
+            f"Nothing was changed: can't read {self.hooks}: not a Codex hooks file",
+            before,
+        )
+
+    def test_a_comment_on_an_unchanged_hash_stays_when_another_changes(self):
+        self.prepare(repo=changed(BASE))
+        digest = keys(BASE, self.hooks)[f"{self.hooks}:pre_tool_use:0:0"]
+        line = f'trusted_hash = "{digest}"'
+        self.config.write_text(
+            self.config.read_text().replace(line, f"{line} # mine", 1)
+        )
+        self.review(b"yes\n")
+        self.assertIsNone(self.refusal)
+        self.assertTrusted()
+        self.assertIn(f"{line} # mine\n", self.config.read_text())
+
+    def test_a_home_path_beyond_the_basic_plane_can_be_approved(self):
+        self.home = self.root / "home-\U0001f600"
+        self.hooks = self.home / ".codex/hooks.json"
+        self.config = self.home / ".codex/config.toml"
+        self.hooks.parent.mkdir(parents=True)
+        self.prepare(trusted=None)
+        self.review(b"yes\n")
+        self.assertIsNone(self.refusal)
+        parsed = tomllib.loads(self.config.read_text())["hooks"]["state"]
+        self.assertEqual(
+            {key: entry["trusted_hash"] for key, entry in parsed.items()},
+            keys(BASE, self.hooks),
+        )
 
     def test_a_linked_config_is_refused(self):
         self.prepare()

@@ -227,7 +227,12 @@ def messages(process, deadline):
             )
         *complete, pending = (pending + chunk).split(b"\n")
         for line in complete:
-            yield json.loads(line)
+            try:
+                yield json.loads(line)
+            except ValueError:  # includes bytes that aren't UTF-8
+                raise Refused(
+                    "Codex couldn't check the hooks: invalid response from codex app-server"
+                ) from None
 
 
 def failure(reported):
@@ -348,7 +353,7 @@ def show(pending, old, new, home):
         if was is not None:
             print(f"   was: {json.dumps(was)}")
         for path in scripts(handler.get("command", ""), home):
-            print(f"   script: {path}")
+            print(f"   script: {json.dumps(str(path))[1:-1]}")
 
 
 def approved():
@@ -436,7 +441,6 @@ def review(home, source):
             backup(hooks)
         write(hooks, (json.dumps(new, indent=2) + "\n").encode())
     if new_text != text:
-        config.parent.mkdir(parents=True, exist_ok=True)
         if config.exists():
             keep_copy(config)
         write(config, new_text.encode())

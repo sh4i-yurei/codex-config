@@ -40,3 +40,99 @@
 - mutant: scripts.merge_config.x_install_profile_config__mutmut_97
   reason: >-
     delete=None is false, like delete=False, so NamedTemporaryFile behaves identically.
+- mutant: scripts.hook_review.x_with_hashes__mutmut_47
+  reason: >-
+    The words of this ValueError are never shown. review() catches it and prints its own refusal, and ask_codex() edits a fixed config text that the edit always fits.
+- mutant: scripts.hook_review.x_with_hashes__mutmut_48
+  reason: >-
+    The words of this ValueError are never shown. review() catches it and prints its own refusal, and ask_codex() edits a fixed config text that the edit always fits.
+- mutant: scripts.hook_review.x_with_hashes__mutmut_49
+  reason: >-
+    The words of this ValueError are never shown. review() catches it and prints its own refusal, and ask_codex() edits a fixed config text that the edit always fits.
+- mutant: scripts.hook_review.x_set_hash__mutmut_3
+  reason: >-
+    inside is only tested for truth, and None and False are both false.
+- mutant: scripts.hook_review.x_set_hash__mutmut_33
+  reason: >-
+    json.dumps only tests ensure_ascii for truth, and None and False are both false.
+- mutant: scripts.hook_review.x_messages__mutmut_8
+  reason: >-
+    This differs only when the time left is exactly zero on the monotonic clock. A select with no time left then returns at once and gives the same refusal.
+- mutant: scripts.hook_review.x_messages__mutmut_26
+  reason: >-
+    The size of one read. Lines are put together from any number of reads, so one byte more changes nothing.
+- mutant: scripts.hook_review.x_exchange__mutmut_39
+  reason: >-
+    The client name and version that setup gives Codex. Real Codex 0.178.0 needs both to be text and takes any value, so only a test pinning the words could tell.
+- mutant: scripts.hook_review.x_exchange__mutmut_40
+  reason: >-
+    The client name and version that setup gives Codex. Real Codex 0.178.0 needs both to be text and takes any value, so only a test pinning the words could tell.
+- mutant: scripts.hook_review.x_exchange__mutmut_43
+  reason: >-
+    The client name and version that setup gives Codex. Real Codex 0.178.0 needs both to be text and takes any value, so only a test pinning the words could tell.
+- mutant: scripts.hook_review.x_exchange__mutmut_69
+  reason: >-
+    The initialized notification. Real Codex 0.178.0 answers hooks/list the same way without it (probed in a scratch home), so a stand-in that insisted on it would not behave like Codex.
+- mutant: scripts.hook_review.x_exchange__mutmut_70
+  reason: >-
+    The initialized notification. Real Codex 0.178.0 answers hooks/list the same way without it (probed in a scratch home), so a stand-in that insisted on it would not behave like Codex.
+- mutant: scripts.hook_review.x_exchange__mutmut_71
+  reason: >-
+    The initialized notification. Real Codex 0.178.0 answers hooks/list the same way without it (probed in a scratch home), so a stand-in that insisted on it would not behave like Codex.
+- mutant: scripts.hook_review.x_exchange__mutmut_72
+  reason: >-
+    The initialized notification. Real Codex 0.178.0 answers hooks/list the same way without it (probed in a scratch home), so a stand-in that insisted on it would not behave like Codex.
+- mutant: scripts.hook_review.x_exchange__mutmut_101
+  reason: >-
+    Differs only when Codex answers in the last second of the time limit and then stays running, which gets killed up to one second later. Only a wall-clock test with a margin under half a second could see it, and one tried here failed 4 of 20 runs on a loaded machine.
+- mutant: scripts.hook_review.x_ask_codex__mutmut_19
+  reason: >-
+    The indentation of the temporary hooks.json that only Codex reads, as JSON, before the folder is removed.
+- mutant: scripts.hook_review.x_ask_codex__mutmut_21
+  reason: >-
+    The indentation of the temporary hooks.json that only Codex reads, as JSON, before the folder is removed.
+- mutant: scripts.hook_review.x_ask_codex__mutmut_22
+  reason: >-
+    The indentation of the temporary hooks.json that only Codex reads, as JSON, before the folder is removed.
+- mutant: scripts.hook_review.x_show__mutmut_39
+  reason: >-
+    A hook without a command then passes None to shlex.split, which raises ValueError on Python 3.12 and later. scripts() returns no paths for it, as for the empty string.
+- mutant: scripts.hook_review.x_show__mutmut_41
+  reason: >-
+    A hook without a command then passes None to shlex.split, which raises ValueError on Python 3.12 and later. scripts() returns no paths for it, as for the empty string.
+- mutant: scripts.hook_review.x_show__mutmut_44
+  reason: >-
+    The stand-in command for a hook without one is a relative word, which never gets a script line, so the output is the same as for the empty string.
+- mutant: scripts.hook_review.x_write__mutmut_11
+  reason: >-
+    The temporary file's prefix is never visible: the file is renamed over its target, or removed, before the function returns.
+- mutant: scripts.hook_review.x_write__mutmut_14
+  reason: >-
+    The temporary file's prefix is never visible: the file is renamed over its target, or removed, before the function returns.
+- mutant: scripts.hook_review.x_write__mutmut_12
+  reason: >-
+    NamedTemporaryFile only tests delete for truth, and None and False are both false.
+- mutant: scripts.hook_review.x_review__mutmut_17
+  reason: >-
+    Used only when the repository's hooks.json can't be read. Neither the empty text nor XXXX is JSON, and both fail with the same message.
+- mutant: scripts.hook_review.x_review__mutmut_71
+  reason: >-
+    Codex is given only the hashes recorded for the installed file, so a hook it calls trusted has its hash among them, and the next condition already leaves it out.
+- mutant: scripts.hook_review.x_review__mutmut_72
+  reason: >-
+    Codex is given only the hashes recorded for the installed file, so a hook it calls trusted has its hash among them, and the next condition already leaves it out.
+- mutant: scripts.hook_review.x_review__mutmut_134
+  reason: >-
+    The indentation of the installed hooks.json. Codex and setup read it as JSON, and setup compares parsed contents, so only a test pinning the layout could tell.
+- mutant: scripts.hook_review.x_review__mutmut_136
+  reason: >-
+    The indentation of the installed hooks.json. Codex and setup read it as JSON, and setup compares parsed contents, so only a test pinning the layout could tell.
+- mutant: scripts.hook_review.x_review__mutmut_137
+  reason: >-
+    The indentation of the installed hooks.json. Codex and setup read it as JSON, and setup compares parsed contents, so only a test pinning the layout could tell.
+- mutant: scripts.setup.x_install__mutmut_28
+  reason: >-
+    target_is_directory only matters on Windows. Linux and macOS ignore it.
+- mutant: scripts.setup.x_install__mutmut_30
+  reason: >-
+    target_is_directory only matters on Windows. Linux and macOS ignore it.
