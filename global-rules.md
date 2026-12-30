@@ -67,8 +67,16 @@ When you know what code does but not what it is called, run
 `XDG_DATA_HOME=~/.cache lumen search --summary -n 5 "<question>"` from the repository root. It
 lists likely places. For an exact name, use grep.
 
-In `~/Documents/Second_Brain` it finds notes by meaning. It leaves out `05_Agents` and
-`workflow-engine-backend-log.md`, so use grep for those. If it stops with an error, use grep and tell
+In `~/Documents/Second_Brain` it finds notes by meaning. Put the search model's instruction in
+front of the question there, on two lines inside the quotes, because it finds the right note more often:
+
+```
+XDG_DATA_HOME=~/.cache lumen search --summary -n 5 "Instruct: Given a web search query, retrieve relevant passages that answer the query
+Query:<question>"
+```
+
+Search code with the plain question. Vault search leaves out `05_Agents` and
+`workflow-engine-backend-log.md`, so use grep for those. If Lumen stops with an error, use grep and tell
 `code-and-vault-lookup-tools-owner@workflow-engine`.
 
 ## 4. Secrets
@@ -111,7 +119,8 @@ require the same authorization as other live infrastructure changes.
 
 ## 6. Git
 
-Outside a build handoff, work on a feature branch, then a pull request, then merge after review. Commit and push only
+Outside a build handoff, work on a feature branch, then open a pull request. After review, Mark merges it. Mark merges every
+pull request, and no agent ever does. Commit and push only
 when Mark asks; a specification explicitly requiring committed deliverables authorizes
 those commits. Keep unrelated working-tree changes intact. Messages describe the contents
 and reason for the change. Everything written on GitHub, from commit messages and pull
