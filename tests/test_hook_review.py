@@ -5,12 +5,13 @@ import json
 import os
 import pty
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
 import unittest
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -29,6 +30,8 @@ NEEDS_TERMINAL = (
     "Run ./setup.sh in a terminal."
 )
 NOT_CHECKED = "Nothing was changed: Codex couldn't check the hooks: "
+# Far more than a review takes on a busy machine: the slowest here is told to stop after 1 second.
+LIMIT = 15
 
 
 def command(text, timeout=5, **more):
@@ -97,6 +100,22 @@ def alive(pid):
     return status.rpartition(")")[2].split()[0] != "Z"
 
 
+@contextmanager
+def ends_within(seconds):
+    """Fail a test whose review hangs, instead of waiting for whatever would stop it."""
+
+    def ring(_signal, _frame):
+        raise AssertionError(f"the review didn't end within {seconds} seconds")
+
+    before = signal.signal(signal.SIGALRM, ring)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, before)
+
+
 class Box(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
@@ -162,6 +181,7 @@ class Box(unittest.TestCase):
         self.refusal = None
         try:
             with (
+                ends_within(LIMIT),
                 patch.dict(os.environ, environment),
                 patch.object(sys, "stdin", stdin),
                 patch.object(builtins, "input", asked),
