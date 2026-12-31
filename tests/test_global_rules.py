@@ -385,9 +385,7 @@ class GlobalRulesTests(unittest.TestCase):
             "Workflow engine decision 53",
             "the slice's spec says which case applies",
             "Where CI doesn't mutate, run it once on the changed code",
-            "pgrep -af 'mutmut run'",
-            "--max-children 6",
-            "fresh clone of the commit",
+            'read the section "Mutation" of `~/Documents/Second_Brain/60_Operational_Manual/68_Dev_Workflow/codex-build-loop.md`',
             "Where CI mutates, CI's mutation run after the push is the only one and gates the merge",
             "review note lists surviving mutants",
             "Never weaken a test",
@@ -405,6 +403,9 @@ class GlobalRulesTests(unittest.TestCase):
             "never run mutation yourself",
             "Claude's mutation run",
             "Before handing off, run mutation once on the changed code",
+            "--max-children",
+            "six workers",
+            "pgrep",
         ):
             with self.subTest(absent=absent):
                 self.assertNotIn(absent, body)

@@ -179,7 +179,7 @@ Check every API, flag, configuration key and import against documentation throug
 Write tests from the handoff's cases first. For new or changed behaviour, show each test failing on an assertion before the code change.
 For existing behaviour, a test may pass initially; it proves it checks something by killing mutants (Testing and CI decision 11).
 Run mutation before handing off only when the change touches Python source and the repository's CI doesn't mutate (Workflow upkeep decision 105, amending Workflow engine decision 53); the slice's spec says which case applies.
-Where CI doesn't mutate, run it once on the changed code within the laptop limits in the build workflow note's Mutation section: one run on the machine at a time (check `pgrep -af 'mutmut run'` first), at most six workers (`mutmut run --max-children 6`), in a fresh clone of the commit with `HOME` and `SECOND_BRAIN` set to an empty folder.
+Where CI doesn't mutate, run it once on the changed code. First read the section "Mutation" of `~/Documents/Second_Brain/60_Operational_Manual/68_Dev_Workflow/codex-build-loop.md` and follow it: it says when a laptop run may start, its limits on workers and memory, and where it runs.
 Where CI mutates, CI's mutation run after the push is the only one and gates the merge; a survivor there comes back as a fix round.
 Never weaken a test to pass. Test behaviour, not implementation.
 When a fix round's review note lists surviving mutants, kill each with a test of behaviour; explain one instead only when no test of behaviour can kill it.
