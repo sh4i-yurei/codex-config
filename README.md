@@ -27,9 +27,20 @@ machine, and only that person's answer counts.
 The base `~/.codex/config.toml` belongs to the machine and is never replaced by a link.
 Setup makes every `codex` run, plain or `codex exec`, use the `mark` permission profile
 that setup copies into `~/.codex/config.toml`. It runs commands in a sandbox that writes
-only to the workspace and its own `.git`, the temporary folders, `~/.cache`, `~/.npm`,
-`~/.ansible/tmp` and the notes vault, and denies staged secrets, sign-in
-files, browser data, the other mounts of the home folder and the host bridges. A main
+only to the workspace and its own `.git`, the temporary folders, `/dev/shm`, `~/.cache`,
+`~/.npm`, `~/.ansible/tmp` and the notes vault. It reads only the workspace, those folders and
+the ones the profile names, such as `~/Documents`, Codex's and OpenRig's own folders and the
+installed tools. Everything else in the home folder is closed without being named, and a command
+there sees "No such file or directory", not "Permission denied". To open another place, add a line
+for it to `mark.config.toml` and to the table in `tests/test_setup.py`, merge that, and run setup.
+
+The profile still names places it denies. Some lie inside a folder it opens, such as
+`~/Documents/lockbox`. The rest matter when Codex is started in a folder that holds them, such as
+`~/.config`, because the workspace itself is open. Codex can't run commands when it is started in
+the home folder itself or in `~/.claude`: the links `~/.claude/hooks` and `~/.claude/skills` would
+lie inside a folder it may write, and it refuses to protect them there.
+
+A main
 checkout commits as it is. To commit from a git worktree, start Codex there with
 `--add-dir "$(git rev-parse --absolute-git-dir)" --add-dir "$(git rev-parse --path-format=absolute --git-common-dir)"`.
 Setup also copies the terminal wait ceiling and memory settings in `mark.config.toml` into the base config. Codex's
