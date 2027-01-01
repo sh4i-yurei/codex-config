@@ -130,6 +130,17 @@ stay. Never add AI attribution, `Co-authored-by` trailers or generated-with line
 or pull requests. Public artifacts stand on their own and contain no private estate details
 or private vault links.
 
+A pull request, issue or comment posted in Mark's name, most of all on somebody else's
+project, is written for a person to read and answer. Write plain prose in his voice, in
+short paragraphs, with no bullet lists, tables or bold labels beyond what the project's
+template requires; code blocks for commands and output are fine. Keep it short: what the
+change does, what was tested and what the reader should look at. Leave out counts nobody
+will act on, and never hide a failed or skipped check. Don't open with praise or agreement.
+If it wants an answer, ask one clear question that a person can answer in a sentence. Build
+what a maintainer asked for the way they asked; if that can't be done, ask them instead of
+explaining a deviation. Before it goes out, cut AI-sounding phrasing and read it once as the
+maintainer would.
+
 A build handoff authorizes committing to its named branch only; never push, force-push,
 open or edit a pull request, or merge under that handoff.
 
