@@ -50,3 +50,4 @@ The root `AGENTS.md` holds this repository's instructions. Global instructions l
 
 Use `./setup.sh --home /tmp/codex-setup-test` to inspect installation in a disposable
 home directory. Nothing is trusted there yet, so it asks about every hook. Development tools and credential helpers run inside `dev`.
+A note of the trial.
