@@ -5,7 +5,7 @@ permissions:
   contents: read
 jobs:
   python:
-    uses: sh4i-yurei/ci-workflows/.github/workflows/python.yml@6c7363c6742cde2f534b80d88fab0e992641116e # trial-shared
+    uses: sh4i-yurei/ci-workflows/.github/workflows/python.yml@6bc2e91f3fe50538ef0a789774317775463e49f5 # trial-shared
     with:
       coverage_floor: 1
       install_command: python -m pip install ruff==0.16.0 pytest==9.1.1 pytest-cov==7.1.0
